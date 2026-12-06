@@ -1,0 +1,45 @@
+# Fairline — play-money iGaming platform.
+#   docker compose up --build        -> web on http://localhost:5183, API on http://localhost:4100
+#   docker compose up -d db          -> just Postgres, for `npm run dev` and `npm test`
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fairline
+      POSTGRES_PASSWORD: fairline
+      POSTGRES_DB: fairline
+    ports:
+      - "54329:5432"
+    volumes:
+      - fairline-db:/var/lib/postgresql/data
+      - ./server/sql/000_test_db.sh:/docker-entrypoint-initdb.d/000_test_db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fairline -d fairline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://fairline:fairline@db:5432/fairline
+      PORT: "4100"
+      SEED_DEMO: "true"
+      # Demo values. Set real secrets through the environment for anything shared.
+      CRASH_CHAIN_SECRET: ${CRASH_CHAIN_SECRET:-fairline-demo-chain-secret}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    ports:
+      - "4100:4100"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    ports:
+      - "5183:80"
+    depends_on:
+      - api
+
+volumes:
+  fairline-db:
